@@ -46,13 +46,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "entity":
 		return runEntity(args[1:], workingDir, stdout, stderr)
 	case "validate":
-		if len(args) != 1 {
-			fmt.Fprintln(stderr, "Usage: narratica validate")
+		flags := flag.NewFlagSet("validate", flag.ContinueOnError)
+		flags.SetOutput(stderr)
+		verbose := flags.Bool("verbose", false, "show every successful validation check")
+		flags.BoolVar(verbose, "v", false, "show every successful validation check")
+		if err := flags.Parse(args[1:]); err != nil {
 			return 2
 		}
-		issues := app.ValidateProject(workingDir)
-		if len(issues) > 0 {
-			for _, issue := range issues {
+		if len(flags.Args()) != 0 {
+			fmt.Fprintln(stderr, "Usage: narratica validate [--verbose|-v]")
+			return 2
+		}
+		report := app.ValidateProjectReport(workingDir)
+		if *verbose {
+			for _, check := range report.Passed {
+				fmt.Fprintf(stdout, "PASS %s\n", check)
+			}
+		}
+		if len(report.Issues) > 0 {
+			for _, issue := range report.Issues {
 				fmt.Fprintf(stderr, "invalid project: %v\n", issue)
 			}
 			return 1
@@ -168,6 +180,6 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  new   Create a project directory and manifest")
 	fmt.Fprintln(w, "  entity Create graph entities and relationships")
-	fmt.Fprintln(w, "  validate Validate the project manifest and graph entities")
+	fmt.Fprintln(w, "  validate [--verbose] Validate the manifest and entities")
 	fmt.Fprintln(w, "  help  Show this help")
 }

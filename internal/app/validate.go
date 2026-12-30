@@ -13,25 +13,39 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// ValidateProject checks a Narratica project's manifest and every Markdown
-// entity under graph against the embedded schemas and its type template.
-// It returns all validation issues together so callers can fix them at once.
+// ValidationReport contains successful checks and validation issues.
+type ValidationReport struct {
+	Passed []string
+	Issues []error
+}
+
+// ValidateProject checks the manifest and all Markdown entities in a project.
 func ValidateProject(projectDir string) []error {
-	var issues []error
+	return ValidateProjectReport(projectDir).Issues
+}
+
+// ValidateProjectReport performs project validation and records each check,
+// allowing callers to display successful checks in verbose output.
+func ValidateProjectReport(projectDir string) ValidationReport {
+	var report ValidationReport
 	manifestPath := filepath.Join(projectDir, manifestFileName)
 	manifestData, err := os.ReadFile(manifestPath)
 	if err != nil {
-		return []error{fmt.Errorf("read manifest %s: %w", manifestPath, err)}
+		report.Issues = append(report.Issues, fmt.Errorf("read manifest %s: %w", manifestPath, err))
+		return report
 	}
 	if err := validateYAMLAgainstSchema(manifestData, "schemas/manifest.schema.json", "manifest"); err != nil {
-		issues = append(issues, err)
+		report.Issues = append(report.Issues, err)
+	} else {
+		report.Passed = append(report.Passed, "manifest matches schema")
 	}
 
 	graphDir := filepath.Join(projectDir, "graph")
 	if _, err := os.Stat(graphDir); os.IsNotExist(err) {
-		return issues
+		return report
 	} else if err != nil {
-		return append(issues, fmt.Errorf("inspect graph directory: %w", err))
+		report.Issues = append(report.Issues, fmt.Errorf("inspect graph directory: %w", err))
+		return report
 	}
 	seen := make(map[string]string)
 	err = filepath.WalkDir(graphDir, func(path string, entry fs.DirEntry, walkErr error) error {
@@ -43,18 +57,19 @@ func ValidateProject(projectDir string) []error {
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			issues = append(issues, fmt.Errorf("read entity %s: %w", path, err))
+			report.Issues = append(report.Issues, fmt.Errorf("read entity %s: %w", path, err))
 			return nil
 		}
 		frontMatter, ok := extractFrontMatter(data)
 		if !ok {
-			issues = append(issues, fmt.Errorf("%s: missing or unterminated YAML front matter", path))
+			report.Issues = append(report.Issues, fmt.Errorf("%s: missing or unterminated YAML front matter", path))
 			return nil
 		}
 		if err := validateEntityYAML(frontMatter); err != nil {
-			issues = append(issues, fmt.Errorf("%s: %w", path, err))
+			report.Issues = append(report.Issues, fmt.Errorf("%s: %w", path, err))
 			return nil
 		}
+		report.Passed = append(report.Passed, fmt.Sprintf("%s: entity matches schema", path))
 		var record struct {
 			ID   string `yaml:"id"`
 			Type string `yaml:"type"`
@@ -64,19 +79,22 @@ func ValidateProject(projectDir string) []error {
 			return nil
 		}
 		if prior, exists := seen[record.ID]; exists {
-			issues = append(issues, fmt.Errorf("%s: duplicate entity ID %q also used by %s", path, record.ID, prior))
+			report.Issues = append(report.Issues, fmt.Errorf("%s: duplicate entity ID %q also used by %s", path, record.ID, prior))
 		} else {
 			seen[record.ID] = path
+			report.Passed = append(report.Passed, fmt.Sprintf("%s: ID %q is unique", path, record.ID))
 		}
 		if err := validateEntityTemplate(path, data, record.Type, record.Name); err != nil {
-			issues = append(issues, err)
+			report.Issues = append(report.Issues, err)
+		} else {
+			report.Passed = append(report.Passed, fmt.Sprintf("%s: matches %s template", path, record.Type))
 		}
 		return nil
 	})
 	if err != nil {
-		issues = append(issues, fmt.Errorf("scan graph directory: %w", err))
+		report.Issues = append(report.Issues, fmt.Errorf("scan graph directory: %w", err))
 	}
-	return issues
+	return report
 }
 
 func validateEntityTemplate(path string, data []byte, entityType, name string) error {
