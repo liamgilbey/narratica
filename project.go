@@ -12,6 +12,10 @@ import (
 const manifestFileName = "narratica.yaml"
 
 func createProject(projectName, authorName string) error {
+	return createProjectAt(".", projectName, authorName, time.Now())
+}
+
+func createProjectAt(parentDir, projectName, authorName string, now time.Time) error {
 	projectName = strings.TrimSpace(projectName)
 	if projectName == "" {
 		return fmt.Errorf("project name cannot be empty")
@@ -20,17 +24,18 @@ func createProject(projectName, authorName string) error {
 		return fmt.Errorf("project name must be a single directory name")
 	}
 
-	if err := os.Mkdir(projectName, 0o755); err != nil {
+	projectDir := filepath.Join(parentDir, projectName)
+	if err := os.Mkdir(projectDir, 0o755); err != nil {
 		if os.IsExist(err) {
 			return fmt.Errorf("directory %q already exists", projectName)
 		}
 		return err
 	}
 
-	manifestPath := filepath.Join(projectName, manifestFileName)
-	if err := os.WriteFile(manifestPath, manifestYAML(projectName, authorName, time.Now()), 0o644); err != nil {
+	manifestPath := filepath.Join(projectDir, manifestFileName)
+	if err := os.WriteFile(manifestPath, manifestYAML(projectName, authorName, now), 0o644); err != nil {
 		_ = os.Remove(manifestPath)
-		_ = os.Remove(projectName)
+		_ = os.Remove(projectDir)
 		return err
 	}
 
