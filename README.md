@@ -49,4 +49,6 @@ Narratica assigns the next ID for that entity type by reading existing Markdown 
 
 Each type directory has a `template.md` for the Markdown body. Narratica creates it with the default headings the first time an entity of that type is added. Edit `graph/<type>/template.md` to change the body used for future entities; Narratica prepends the entity title automatically. Existing entity files are not changed.
 
+Every created entity is also indexed in the project's `narratica.yaml` under `entities.<type>`. Each type gets its own array of entries containing the ID, type, name, and project-relative Markdown path. Narratica creates a type section the first time it is needed.
+
 Entity types are flexible lowercase alphanumeric slugs starting with a letter. The selected type is stored as-is in front matter, used as the graph subdirectory, and prefixes its auto-incremented IDs. For example, `--type identities` creates `graph/identities/david.md` with an ID such as `identities-001`.

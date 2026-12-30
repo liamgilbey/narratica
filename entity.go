@@ -139,7 +139,118 @@ func createEntity(projectDir, entityType, name string, now time.Time) (string, s
 		os.Remove(path)
 		return "", "", err
 	}
+	relativePath, err := filepath.Rel(projectDir, path)
+	if err != nil {
+		os.Remove(path)
+		return "", "", err
+	}
+	if err := appendEntityToManifest(filepath.Join(projectDir, manifestFileName), entityManifestEntry{
+		ID: id, Type: entityType, Name: name, Path: filepath.ToSlash(relativePath),
+	}); err != nil {
+		os.Remove(path)
+		return "", "", fmt.Errorf("update project manifest: %w", err)
+	}
 	return path, id, nil
+}
+
+type entityManifestEntry struct {
+	ID   string `yaml:"id"`
+	Type string `yaml:"type"`
+	Name string `yaml:"name"`
+	Path string `yaml:"path"`
+}
+
+func appendEntityToManifest(path string, entry entityManifestEntry) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var document yaml.Node
+	if err := yaml.Unmarshal(data, &document); err != nil {
+		return fmt.Errorf("parse manifest YAML: %w", err)
+	}
+	if len(document.Content) != 1 || document.Content[0].Kind != yaml.MappingNode {
+		return fmt.Errorf("manifest must contain a YAML mapping")
+	}
+	root := document.Content[0]
+	var entities *yaml.Node
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if root.Content[i].Value == "entities" {
+			entities = root.Content[i+1]
+			break
+		}
+	}
+	if entities == nil {
+		entities = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "entities"}, entities)
+	} else if entities.Kind != yaml.MappingNode {
+		return fmt.Errorf("manifest field entities must be a mapping of entity types to arrays")
+	}
+	var typeEntries *yaml.Node
+	for i := 0; i+1 < len(entities.Content); i += 2 {
+		if entities.Content[i].Value == entry.Type {
+			typeEntries = entities.Content[i+1]
+			break
+		}
+	}
+	if typeEntries == nil {
+		typeEntries = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		entities.Content = append(entities.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: entry.Type}, typeEntries)
+	} else if typeEntries.Kind != yaml.SequenceNode {
+		return fmt.Errorf("manifest field entities.%s must be an array", entry.Type)
+	}
+	for _, existing := range typeEntries.Content {
+		if existing.Kind != yaml.MappingNode {
+			continue
+		}
+		for i := 0; i+1 < len(existing.Content); i += 2 {
+			if existing.Content[i].Value == "id" && existing.Content[i+1].Value == entry.ID {
+				return nil
+			}
+		}
+	}
+	entryNode := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	for _, field := range []struct{ key, value string }{
+		{"id", entry.ID}, {"type", entry.Type}, {"name", entry.Name}, {"path", entry.Path},
+	} {
+		entryNode.Content = append(entryNode.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: field.key},
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: field.value},
+		)
+	}
+	typeEntries.Content = append(typeEntries.Content, entryNode)
+
+	updated, err := yaml.Marshal(&document)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(filepath.Dir(path), ".manifest-*.yaml")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	defer os.Remove(tempPath)
+	if err := temp.Chmod(info.Mode().Perm()); err != nil {
+		temp.Close()
+		return err
+	}
+	if _, err := temp.Write(updated); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tempPath, path)
 }
 
 func loadEntityTemplate(graphDir string) (string, error) {

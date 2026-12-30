@@ -74,6 +74,23 @@ func TestCreateEntityAssignsIncrementingIDsAndWritesValidatedMarkdown(t *testing
 	if parsed.ID != id {
 		t.Fatalf("front matter ID = %q, want %q", parsed.ID, id)
 	}
+	manifestData, err := os.ReadFile(filepath.Join(projectDir, manifestFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		ProjectName string                `yaml:"project_name"`
+		Entities    map[string][]entityManifestEntry `yaml:"entities"`
+	}
+	if err := yaml.Unmarshal(manifestData, &manifest); err != nil {
+		t.Fatalf("parse updated manifest: %v", err)
+	}
+	if manifest.ProjectName != "test" || len(manifest.Entities["identities"]) != 1 {
+		t.Fatalf("manifest after first entity = %+v", manifest)
+	}
+	if got := manifest.Entities["identities"][0]; got.ID != id || got.Type != "identities" || got.Name != "David" || got.Path != "graph/identities/david.md" {
+		t.Errorf("manifest entity entry = %+v", got)
+	}
 	templatePath := filepath.Join(projectDir, "graph", "identities", "template.md")
 	template, err := os.ReadFile(templatePath)
 	if err != nil {
@@ -100,5 +117,32 @@ func TestCreateEntityAssignsIncrementingIDsAndWritesValidatedMarkdown(t *testing
 	}
 	if !strings.Contains(string(secondContent), "# Mary\n\n"+customTemplate) {
 		t.Errorf("new entity does not use edited template: %s", secondContent)
+	}
+	manifestData, err = os.ReadFile(filepath.Join(projectDir, manifestFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal(manifestData, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Entities["identities"]) != 2 {
+		t.Errorf("manifest has %d identities entries after second creation, want 2", len(manifest.Entities["identities"]))
+	}
+	_, eventID, err := createEntity(projectDir, "event", "Meeting", createdAt)
+	if err != nil {
+		t.Fatalf("creating a different entity type: %v", err)
+	}
+	if eventID != "event-001" {
+		t.Fatalf("first event ID = %q, want event-001", eventID)
+	}
+	manifestData, err = os.ReadFile(filepath.Join(projectDir, manifestFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal(manifestData, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Entities["event"]) != 1 {
+		t.Errorf("manifest event section has %d entries, want 1", len(manifest.Entities["event"]))
 	}
 }
