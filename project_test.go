@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestCreateProjectWritesManifest(t *testing.T) {
@@ -28,5 +30,55 @@ func TestCreateProjectWritesManifest(t *testing.T) {
 		"writing_start_date: \"2025-03-08\"\n"
 	if string(got) != want {
 		t.Errorf("manifest contents = %q, want %q", got, want)
+	}
+}
+
+func TestCreateEntityAssignsIncrementingIDsAndWritesValidatedMarkdown(t *testing.T) {
+	projectDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(projectDir, manifestFileName), []byte("project_name: test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	createdAt := time.Date(2026, time.December, 29, 0, 0, 0, 0, time.UTC)
+
+	path, id, err := createEntity(projectDir, "identities", "David", createdAt)
+	if err != nil {
+		t.Fatalf("createEntity() error = %v", err)
+	}
+	if id != "identities-001" {
+		t.Fatalf("first entity ID = %q, want identities-001", id)
+	}
+	wantPath := filepath.Join(projectDir, "graph", "identities", "david.md")
+	if path != wantPath {
+		t.Fatalf("entity path = %q, want %q", path, wantPath)
+	}
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fm, ok := extractFrontMatter(content)
+	if !ok {
+		t.Fatal("created Markdown has no YAML front matter")
+	}
+	if err := validateEntityYAML(fm); err != nil {
+		t.Fatalf("created front matter fails schema validation: %v", err)
+	}
+
+	var parsed struct {
+		ID string `yaml:"id"`
+	}
+	if err := yaml.Unmarshal(fm, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if parsed.ID != id {
+		t.Fatalf("front matter ID = %q, want %q", parsed.ID, id)
+	}
+
+	_, nextID, err := createEntity(projectDir, "identities", "Mary", createdAt)
+	if err != nil {
+		t.Fatalf("creating second entity: %v", err)
+	}
+	if nextID != "identities-002" {
+		t.Fatalf("second entity ID = %q, want identities-002", nextID)
 	}
 }

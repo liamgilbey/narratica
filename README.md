@@ -30,3 +30,21 @@ writing_start_date: "2026-12-31"
 ```
 
 The presence of `narratica.yaml` identifies a Narratica project.
+
+## Create a graph entity
+
+Create an entity by setting the working directory to the Narratica project root:
+
+```sh
+narratica --working-dir ~/novels/the-glass-kingdom entity new --type identity --name "David"
+```
+
+Use `-C DIR` as a shorter alias. The same option sets the parent directory for `new`:
+
+```sh
+narratica -C ~/novels new "The Glass Kingdom"
+```
+
+Narratica assigns the next ID for that entity type by reading existing Markdown front matter, then creates a schema-validated file such as `graph/identity/david.md`. New entities start with `exploratory` status, today's creation and update dates, empty relationships and attributes, and sections for writing notes. The schema is stored in `entity.schema.json`.
+
+Entity types are flexible lowercase alphanumeric slugs starting with a letter. The selected type is stored as-is in front matter, used as the graph subdirectory, and prefixes its auto-incremented IDs. For example, `--type identities` creates `graph/identities/david.md` with an ID such as `identities-001`.

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://the-people-we-are/schema/entity.json",
+  "title": "Novel Graph Entity",
+  "description": "Base schema for entities in The People We Are knowledge graph.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "name", "status", "metadata"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*-[a-z0-9][a-z0-9-]*$"},
+    "type": {"type": "string", "pattern": "^[a-z][a-z0-9]*$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "description": {"type": "string"},
+    "status": {"type": "string", "enum": ["draft", "exploratory", "established", "deprecated"]},
+    "tags": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true, "default": []},
+    "metadata": {"$ref": "#/$defs/metadata"},
+    "temporal": {"$ref": "#/$defs/temporal"},
+    "attributes": {"type": "object", "default": {}},
+    "relationships": {"type": "array", "items": {"$ref": "#/$defs/relationship"}, "default": []}
+  },
+  "$defs": {
+    "metadata": {
+      "type": "object", "additionalProperties": false,
+      "required": ["created_at", "updated_at"],
+      "properties": {
+        "created_at": {"type": "string", "format": "date"},
+        "updated_at": {"type": "string", "format": "date"}
+      }
+    },
+    "temporal": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "valid_from": {"type": ["string", "null"], "format": "date"},
+        "valid_until": {"type": ["string", "null"], "format": "date"}
+      }
+    },
+    "relationship": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "type", "target"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^relationship-[a-z0-9][a-z0-9-]*$"},
+        "type": {"type": "string", "enum": ["has_identity", "part_of", "associated_with", "located_at", "occurred_during", "experienced", "generated", "remembers", "derived_from", "contradicts", "believes", "supports", "challenges", "interprets", "influences", "knows", "trusts", "loves", "fears", "participates_in"]},
+        "target": {"type": "string", "pattern": "^[a-z][a-z0-9]*-[a-z0-9][a-z0-9-]*$"},
+        "perspective": {"type": ["string", "null"]},
+        "attributes": {"type": "object", "default": {}},
+        "temporal": {"$ref": "#/$defs/temporal"}
+      }
+    }
+  }
+}
