@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://narratica/schema/manifest.json",
+  "title": "Narratica Project Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest_version", "project_name", "author_name", "writing_start_date"],
+  "properties": {
+    "manifest_version": {"type": "integer", "const": 1},
+    "project_name": {"type": "string", "minLength": 1},
+    "author_name": {"type": "string"},
+    "writing_start_date": {"type": "string", "format": "date"},
+    "entities": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9]*$"},
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "type", "name", "path"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*-[a-z0-9][a-z0-9-]*$"},
+            "type": {"type": "string", "pattern": "^[a-z][a-z0-9]*$"},
+            "name": {"type": "string", "minLength": 1, "maxLength": 200},
+            "path": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  }
+}

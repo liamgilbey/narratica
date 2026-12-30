@@ -45,6 +45,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runNew(args[1:], workingDir, stdout, stderr)
 	case "entity":
 		return runEntity(args[1:], workingDir, stdout, stderr)
+	case "validate":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, "Usage: narratica validate")
+			return 2
+		}
+		issues := app.ValidateProject(workingDir)
+		if len(issues) > 0 {
+			for _, issue := range issues {
+				fmt.Fprintf(stderr, "invalid project: %v\n", issue)
+			}
+			return 1
+		}
+		fmt.Fprintln(stdout, "Project is valid")
+		return 0
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
 		printUsage(stderr)
@@ -154,5 +168,6 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  new   Create a project directory and manifest")
 	fmt.Fprintln(w, "  entity Create graph entities and relationships")
+	fmt.Fprintln(w, "  validate Validate the project manifest and graph entities")
 	fmt.Fprintln(w, "  help  Show this help")
 }
