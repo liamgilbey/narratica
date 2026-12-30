@@ -60,22 +60,44 @@ func run(args []string, stdout, stderr io.Writer) int {
 		report := app.ValidateProjectReport(workingDir)
 		if *verbose {
 			for _, check := range report.Passed {
-				fmt.Fprintf(stdout, "PASS %s\n", check)
+				fmt.Fprintf(stdout, "%s %s\n", validationMark("✓", "32", stdout), check)
 			}
 		}
+		fmt.Fprintf(stdout, "Summary: %s %d passed, %s %d failed\n",
+			validationMark("✓", "32", stdout), len(report.Passed),
+			validationMark("✗", "31", stdout), len(report.Issues))
 		if len(report.Issues) > 0 {
 			for _, issue := range report.Issues {
-				fmt.Fprintf(stderr, "invalid project: %v\n", issue)
+				fmt.Fprintf(stderr, "%s %v\n", validationMark("✗", "31", stderr), issue)
 			}
 			return 1
 		}
-		fmt.Fprintln(stdout, "Project is valid")
+		fmt.Fprintf(stdout, "%s Project is valid\n", validationMark("✓", "32", stdout))
 		return 0
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
 		printUsage(stderr)
 		return 2
 	}
+}
+
+func validationMark(mark, color string, output io.Writer) string {
+	if !supportsColor(output) {
+		return mark
+	}
+	return "\x1b[" + color + "m" + mark + "\x1b[0m"
+}
+
+func supportsColor(output io.Writer) bool {
+	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
+		return false
+	}
+	file, ok := output.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := file.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
