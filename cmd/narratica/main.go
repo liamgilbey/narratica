@@ -53,7 +53,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] != "new" {
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "Usage: narratica entity <new|relationship>")
+		return 2
+	}
+	if args[0] == "relationship" {
+		return runRelationship(args[1:], projectDir, stdout, stderr)
+	}
+	if args[0] != "new" {
 		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME")
 		return 2
 	}
@@ -74,6 +81,36 @@ func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	fmt.Fprintf(stdout, "Created %s (%s) at %s\n", *name, id, path)
+	return 0
+}
+
+func runRelationship(args []string, projectDir string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] != "add" {
+		fmt.Fprintln(stderr, "Usage: narratica entity relationship add --from ID --to ID --type TYPE [--bidirectional]")
+		return 2
+	}
+	flags := flag.NewFlagSet("entity relationship add", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	sourceID := flags.String("from", "", "source entity ID")
+	targetID := flags.String("to", "", "target entity ID")
+	relationshipType := flags.String("type", "", "relationship type")
+	bidirectional := flags.Bool("bidirectional", false, "also add the reciprocal relationship")
+	if err := flags.Parse(args[1:]); err != nil {
+		return 2
+	}
+	if *sourceID == "" || *targetID == "" || *relationshipType == "" || len(flags.Args()) != 0 {
+		fmt.Fprintln(stderr, "Usage: narratica entity relationship add --from ID --to ID --type TYPE [--bidirectional]")
+		return 2
+	}
+	ids, err := app.CreateRelationship(projectDir, *sourceID, *targetID, *relationshipType, *bidirectional, time.Now())
+	if err != nil {
+		fmt.Fprintf(stderr, "could not create relationship: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Created relationship %s from %s to %s\n", ids[0], *sourceID, *targetID)
+	if len(ids) == 2 {
+		fmt.Fprintf(stdout, "Created reciprocal relationship %s from %s to %s\n", ids[1], *targetID, *sourceID)
+	}
 	return 0
 }
 
@@ -116,6 +153,6 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  new   Create a project directory and manifest")
-	fmt.Fprintln(w, "  entity Create a graph entity Markdown file")
+	fmt.Fprintln(w, "  entity Create graph entities and relationships")
 	fmt.Fprintln(w, "  help  Show this help")
 }

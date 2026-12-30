@@ -34,5 +34,5 @@ go.work.sum
 # .vscode/
 
 *.sqlite*
-narratica
+/narratica
 example-project
