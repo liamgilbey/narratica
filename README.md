@@ -53,6 +53,19 @@ Every created entity is also indexed in the project's `narratica.yaml` under `en
 
 Entity types are flexible lowercase alphanumeric slugs starting with a letter. The selected type is stored as-is in front matter, used as the graph subdirectory, and prefixes its auto-incremented IDs. For example, `--type identities` creates `graph/identities/david.md` with an ID such as `identities-001`.
 
+
+## Define a relationship
+
+Relationships connect entities by their IDs. They are directed by default:
+
+```sh
+narratica -C ~/novels/the-glass-kingdom entity relationship add \
+  --from identity-001 --to event-001 --type participates_in
+```
+
+Add `--bidirectional` to create a reciprocal relationship as well. Each direction gets its own unique relationship ID. Narratica checks that both entities exist and rejects an already existing relationship of the same type between the same entities.
+
+
 ## Repository layout
 
 - `cmd/narratica/` contains the CLI entry point.

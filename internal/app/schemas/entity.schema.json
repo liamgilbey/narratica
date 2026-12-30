@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://the-people-we-are/schema/entity.json",
+  "$id": "https://narratica/schema/entity.json",
   "title": "Novel Graph Entity",
-  "description": "Base schema for entities in The People We Are knowledge graph.",
+  "description": "Base schema for entities in a narratica knowledge graph.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "type", "name", "status", "metadata"],
