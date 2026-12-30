@@ -23,6 +23,22 @@ var entitySchemaFS embed.FS
 
 var entityIDPattern = regexp.MustCompile(`^([a-z][a-z0-9]*)-([0-9]+)$`)
 var entityTypePattern = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+const defaultEntityTemplate = `## Overview
+
+## Personality
+
+## Background
+
+## Memories
+
+## Relationships
+
+## Motivations
+
+## Internal conflicts
+
+## Open questions
+`
 
 type entityFrontMatter struct {
 	ID            string         `yaml:"id"`
@@ -76,8 +92,15 @@ func createEntity(projectDir, entityType, name string, now time.Time) (string, s
 	if !validEntityType(entityType) {
 		return "", "", fmt.Errorf("unsupported entity type %q", entityType)
 	}
+	if slug == "template" {
+		return "", "", fmt.Errorf("%q is reserved for the entity type template", name)
+	}
 	graphDir := filepath.Join(projectDir, "graph", entityType)
 	if err := os.MkdirAll(graphDir, 0o755); err != nil {
+		return "", "", err
+	}
+	template, err := loadEntityTemplate(graphDir)
+	if err != nil {
 		return "", "", err
 	}
 	id, err := nextEntityID(graphDir, entityType)
@@ -97,7 +120,11 @@ func createEntity(projectDir, entityType, name string, now time.Time) (string, s
 	if err := validateEntityYAML(yamlData); err != nil {
 		return "", "", err
 	}
-	content := fmt.Sprintf("---\n%s---\n\n# %s\n\n## Overview\n\n## Personality\n\n## Background\n\n## Memories\n\n## Relationships\n\n## Motivations\n\n## Internal conflicts\n\n## Open questions\n", yamlData, name)
+	body := strings.TrimSpace(template)
+	if body != "" {
+		body = "\n\n" + body
+	}
+	content := fmt.Sprintf("---\n%s---\n\n# %s%s\n", yamlData, name, body)
 	path := filepath.Join(graphDir, slug+".md")
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
@@ -113,6 +140,31 @@ func createEntity(projectDir, entityType, name string, now time.Time) (string, s
 		return "", "", err
 	}
 	return path, id, nil
+}
+
+func loadEntityTemplate(graphDir string) (string, error) {
+	path := filepath.Join(graphDir, "template.md")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err == nil {
+		if _, writeErr := io.WriteString(file, defaultEntityTemplate); writeErr != nil {
+			file.Close()
+			os.Remove(path)
+			return "", writeErr
+		}
+		if closeErr := file.Close(); closeErr != nil {
+			os.Remove(path)
+			return "", closeErr
+		}
+		return defaultEntityTemplate, nil
+	}
+	if !os.IsExist(err) {
+		return "", err
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return string(content), nil
 }
 
 func validateEntityYAML(data []byte) error {

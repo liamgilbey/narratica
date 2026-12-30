@@ -47,4 +47,6 @@ narratica -C ~/novels new "The Glass Kingdom"
 
 Narratica assigns the next ID for that entity type by reading existing Markdown front matter, then creates a schema-validated file such as `graph/identity/david.md`. New entities start with `exploratory` status, today's creation and update dates, empty relationships and attributes, and sections for writing notes. The schema is stored in `entity.schema.json`.
 
+Each type directory has a `template.md` for the Markdown body. Narratica creates it with the default headings the first time an entity of that type is added. Edit `graph/<type>/template.md` to change the body used for future entities; Narratica prepends the entity title automatically. Existing entity files are not changed.
+
 Entity types are flexible lowercase alphanumeric slugs starting with a letter. The selected type is stored as-is in front matter, used as the graph subdirectory, and prefixes its auto-incremented IDs. For example, `--type identities` creates `graph/identities/david.md` with an ID such as `identities-001`.

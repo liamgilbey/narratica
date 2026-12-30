@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,12 +74,31 @@ func TestCreateEntityAssignsIncrementingIDsAndWritesValidatedMarkdown(t *testing
 	if parsed.ID != id {
 		t.Fatalf("front matter ID = %q, want %q", parsed.ID, id)
 	}
+	templatePath := filepath.Join(projectDir, "graph", "identities", "template.md")
+	template, err := os.ReadFile(templatePath)
+	if err != nil {
+		t.Fatalf("read default entity template: %v", err)
+	}
+	if !strings.Contains(string(content), string(template)) {
+		t.Error("new entity does not include the default type template")
+	}
+	customTemplate := "## Summary\n\n## Sources\n"
+	if err := os.WriteFile(templatePath, []byte(customTemplate), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
-	_, nextID, err := createEntity(projectDir, "identities", "Mary", createdAt)
+	secondPath, nextID, err := createEntity(projectDir, "identities", "Mary", createdAt)
 	if err != nil {
 		t.Fatalf("creating second entity: %v", err)
 	}
 	if nextID != "identities-002" {
 		t.Fatalf("second entity ID = %q, want identities-002", nextID)
+	}
+	secondContent, err := os.ReadFile(secondPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(secondContent), "# Mary\n\n"+customTemplate) {
+		t.Errorf("new entity does not use edited template: %s", secondContent)
 	}
 }
