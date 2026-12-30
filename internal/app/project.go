@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -12,10 +12,10 @@ import (
 const manifestFileName = "narratica.yaml"
 
 func createProject(projectName, authorName string) error {
-	return createProjectAt(".", projectName, authorName, time.Now())
+	return CreateAt(".", projectName, authorName, time.Now())
 }
 
-func createProjectAt(parentDir, projectName, authorName string, now time.Time) error {
+func CreateAt(parentDir, projectName, authorName string, now time.Time) error {
 	projectName = strings.TrimSpace(projectName)
 	if projectName == "" {
 		return fmt.Errorf("project name cannot be empty")

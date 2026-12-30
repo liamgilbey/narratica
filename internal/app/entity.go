@@ -1,10 +1,9 @@
-package main
+package app
 
 import (
 	"bytes"
 	"embed"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -18,11 +17,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-//go:embed entity.schema.json
+//go:embed schemas/*.schema.json
 var entitySchemaFS embed.FS
 
 var entityIDPattern = regexp.MustCompile(`^([a-z][a-z0-9]*)-([0-9]+)$`)
 var entityTypePattern = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+
 const defaultEntityTemplate = `## Overview
 
 ## Personality
@@ -55,32 +55,7 @@ type entityMetadata struct {
 	UpdatedAt string `yaml:"updated_at"`
 }
 
-func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] != "new" {
-		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME")
-		return 2
-	}
-	flags := flag.NewFlagSet("entity new", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	typeName := flags.String("type", "", "entity type")
-	name := flags.String("name", "", "entity name")
-	if err := flags.Parse(args[1:]); err != nil {
-		return 2
-	}
-	if *typeName == "" || *name == "" || len(flags.Args()) != 0 {
-		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME")
-		return 2
-	}
-	path, id, err := createEntity(projectDir, *typeName, *name, time.Now())
-	if err != nil {
-		fmt.Fprintf(stderr, "could not create entity: %v\n", err)
-		return 1
-	}
-	fmt.Fprintf(stdout, "Created %s (%s) at %s\n", *name, id, path)
-	return 0
-}
-
-func createEntity(projectDir, entityType, name string, now time.Time) (string, string, error) {
+func CreateEntity(projectDir, entityType, name string, now time.Time) (string, string, error) {
 	if _, err := os.Stat(filepath.Join(projectDir, manifestFileName)); err != nil {
 		return "", "", fmt.Errorf("%q is not a narratica project (missing %s)", projectDir, manifestFileName)
 	}
@@ -291,7 +266,7 @@ func validateEntityYAML(data []byte) error {
 	if err := json.Unmarshal(jsonData, &instance); err != nil {
 		return err
 	}
-	schemaBytes, err := entitySchemaFS.ReadFile("entity.schema.json")
+	schemaBytes, err := entitySchemaFS.ReadFile("schemas/entity.schema.json")
 	if err != nil {
 		return err
 	}

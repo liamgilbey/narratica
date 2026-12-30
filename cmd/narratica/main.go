@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/liamgilbey/narratica/internal/app"
 )
 
 func main() {
@@ -50,6 +52,31 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
+func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] != "new" {
+		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME")
+		return 2
+	}
+	flags := flag.NewFlagSet("entity new", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	typeName := flags.String("type", "", "entity type")
+	name := flags.String("name", "", "entity name")
+	if err := flags.Parse(args[1:]); err != nil {
+		return 2
+	}
+	if *typeName == "" || *name == "" || len(flags.Args()) != 0 {
+		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME")
+		return 2
+	}
+	path, id, err := app.CreateEntity(projectDir, *typeName, *name, time.Now())
+	if err != nil {
+		fmt.Fprintf(stderr, "could not create entity: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Created %s (%s) at %s\n", *name, id, path)
+	return 0
+}
+
 func runNew(args []string, workingDir string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -74,7 +101,7 @@ func runNew(args []string, workingDir string, stdout, stderr io.Writer) int {
 	}
 
 	projectName := strings.TrimSpace(remaining[0])
-	if err := createProjectAt(workingDir, projectName, *author, time.Now()); err != nil {
+	if err := app.CreateAt(workingDir, projectName, *author, time.Now()); err != nil {
 		fmt.Fprintf(stderr, "could not create project: %v\n", err)
 		return 1
 	}
