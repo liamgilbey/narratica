@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"os"
@@ -14,9 +14,9 @@ func TestCreateProjectWritesManifest(t *testing.T) {
 	parentDir := t.TempDir()
 	startDate := time.Date(2025, time.March, 8, 12, 0, 0, 0, time.UTC)
 
-	err := createProjectAt(parentDir, "My Novel", "A. Writer", startDate)
+	err := CreateAt(parentDir, "My Novel", "A. Writer", startDate)
 	if err != nil {
-		t.Fatalf("createProjectAt() error = %v", err)
+		t.Fatalf("CreateAt() error = %v", err)
 	}
 
 	manifestPath := filepath.Join(parentDir, "My Novel", manifestFileName)
@@ -41,9 +41,9 @@ func TestCreateEntityAssignsIncrementingIDsAndWritesValidatedMarkdown(t *testing
 	}
 	createdAt := time.Date(2026, time.December, 29, 0, 0, 0, 0, time.UTC)
 
-	path, id, err := createEntity(projectDir, "identities", "David", createdAt)
+	path, id, err := CreateEntity(projectDir, "identities", "David", createdAt)
 	if err != nil {
-		t.Fatalf("createEntity() error = %v", err)
+		t.Fatalf("CreateEntity() error = %v", err)
 	}
 	if id != "identities-001" {
 		t.Fatalf("first entity ID = %q, want identities-001", id)
@@ -104,7 +104,7 @@ func TestCreateEntityAssignsIncrementingIDsAndWritesValidatedMarkdown(t *testing
 		t.Fatal(err)
 	}
 
-	secondPath, nextID, err := createEntity(projectDir, "identities", "Mary", createdAt)
+	secondPath, nextID, err := CreateEntity(projectDir, "identities", "Mary", createdAt)
 	if err != nil {
 		t.Fatalf("creating second entity: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestCreateEntityAssignsIncrementingIDsAndWritesValidatedMarkdown(t *testing
 	if len(manifest.Entities["identities"]) != 2 {
 		t.Errorf("manifest has %d identities entries after second creation, want 2", len(manifest.Entities["identities"]))
 	}
-	_, eventID, err := createEntity(projectDir, "event", "Meeting", createdAt)
+	_, eventID, err := CreateEntity(projectDir, "event", "Meeting", createdAt)
 	if err != nil {
 		t.Fatalf("creating a different entity type: %v", err)
 	}
