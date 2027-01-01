@@ -19,15 +19,15 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	workingDir := "."
-	if len(args) > 0 && (args[0] == "-C" || args[0] == "--working-dir") {
+	if len(args) > 0 && (args[0] == "-C" || args[0] == "--working-dir" || args[0] == "--working_dir") {
 		if len(args) < 2 {
-			fmt.Fprintln(stderr, "-C/--working-dir requires a directory")
+			fmt.Fprintln(stderr, "-C/--working-dir/--working_dir requires a directory")
 			return 2
 		}
 		workingDir = args[1]
 		args = args[2:]
-	} else if len(args) > 0 && strings.HasPrefix(args[0], "--working-dir=") {
-		workingDir = strings.TrimPrefix(args[0], "--working-dir=")
+	} else if len(args) > 0 && (strings.HasPrefix(args[0], "--working-dir=") || strings.HasPrefix(args[0], "--working_dir=")) {
+		workingDir = strings.SplitN(args[0], "=", 2)[1]
 		args = args[1:]
 	}
 	if workingDir == "" {
@@ -54,8 +54,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		flags.SetOutput(stderr)
 		verbose := flags.Bool("verbose", false, "show every successful validation check")
 		flags.BoolVar(verbose, "v", false, "show every successful validation check")
-		flags.StringVar(&workingDir, "working-dir", workingDir, "directory of the Narratica project to validate")
-		flags.StringVar(&workingDir, "working_dir", workingDir, "directory of the Narratica project to validate")
+		addWorkingDirFlags(flags, &workingDir, "directory of the Narratica project to validate")
 		if err := flags.Parse(args[1:]); err != nil {
 			return 2
 		}
@@ -115,18 +114,19 @@ func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
 		return runRelationship(args[1:], projectDir, stdout, stderr)
 	}
 	if args[0] != "new" {
-		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME")
+		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME [--working-dir DIR]")
 		return 2
 	}
 	flags := flag.NewFlagSet("entity new", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	typeName := flags.String("type", "", "entity type")
 	name := flags.String("name", "", "entity name")
+	addWorkingDirFlags(flags, &projectDir, "project directory")
 	if err := flags.Parse(args[1:]); err != nil {
 		return 2
 	}
 	if *typeName == "" || *name == "" || len(flags.Args()) != 0 {
-		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME")
+		fmt.Fprintln(stderr, "Usage: narratica entity new --type TYPE --name NAME [--working-dir DIR]")
 		return 2
 	}
 	path, id, err := app.CreateEntity(projectDir, *typeName, *name, time.Now())
@@ -140,7 +140,7 @@ func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
 
 func runRelationship(args []string, projectDir string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] != "add" {
-		fmt.Fprintln(stderr, "Usage: narratica entity relationship add --from ID --to ID --type TYPE [--bidirectional]")
+		fmt.Fprintln(stderr, "Usage: narratica entity relationship add --from ID --to ID --type TYPE [--bidirectional] [--working-dir DIR]")
 		return 2
 	}
 	flags := flag.NewFlagSet("entity relationship add", flag.ContinueOnError)
@@ -149,11 +149,12 @@ func runRelationship(args []string, projectDir string, stdout, stderr io.Writer)
 	targetID := flags.String("to", "", "target entity ID")
 	relationshipType := flags.String("type", "", "relationship type")
 	bidirectional := flags.Bool("bidirectional", false, "also add the reciprocal relationship")
+	addWorkingDirFlags(flags, &projectDir, "project directory")
 	if err := flags.Parse(args[1:]); err != nil {
 		return 2
 	}
 	if *sourceID == "" || *targetID == "" || *relationshipType == "" || len(flags.Args()) != 0 {
-		fmt.Fprintln(stderr, "Usage: narratica entity relationship add --from ID --to ID --type TYPE [--bidirectional]")
+		fmt.Fprintln(stderr, "Usage: narratica entity relationship add --from ID --to ID --type TYPE [--bidirectional] [--working-dir DIR]")
 		return 2
 	}
 	ids, err := app.CreateRelationship(projectDir, *sourceID, *targetID, *relationshipType, *bidirectional, time.Now())
@@ -172,8 +173,9 @@ func runNew(args []string, workingDir string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	author := flags.String("author", "", "author name to record in the project manifest")
+	addWorkingDirFlags(flags, &workingDir, "parent directory for the new project")
 	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: narratica new [--author NAME] <project-name>")
+		fmt.Fprintln(stderr, "Usage: narratica new [--author NAME] [--working-dir DIR] <project-name>")
 		fmt.Fprintln(stderr, "Create a project directory and its narratica.yaml manifest.")
 		flags.PrintDefaults()
 	}
@@ -205,11 +207,10 @@ func runInit(args []string, projectDir string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("init", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	author := flags.String("author", "", "author name to record in the project manifest")
-	flags.StringVar(&projectDir, "working-dir", projectDir, "directory to initialize as a Narratica project")
-	flags.StringVar(&projectDir, "working_dir", projectDir, "directory to initialize as a Narratica project")
+	addWorkingDirFlags(flags, &projectDir, "directory to initialize as a Narratica project")
 	if err := flags.Parse(args); err != nil { return 2 }
 	if len(flags.Args()) != 0 {
-		fmt.Fprintln(stderr, "Usage: narratica init [--author NAME]")
+		fmt.Fprintln(stderr, "Usage: narratica init [--author NAME] [--working-dir DIR]")
 		return 2
 	}
 	if err := app.InitializeProject(projectDir, *author, time.Now()); err != nil {
@@ -227,8 +228,7 @@ func runManifest(args []string, projectDir string, stdout, stderr io.Writer) int
 	}
 	flags := flag.NewFlagSet("manifest rebuild", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	flags.StringVar(&projectDir, "working-dir", projectDir, "project directory")
-	flags.StringVar(&projectDir, "working_dir", projectDir, "project directory")
+	addWorkingDirFlags(flags, &projectDir, "project directory")
 	if err := flags.Parse(args[1:]); err != nil {
 		return 2
 	}
@@ -242,6 +242,11 @@ func runManifest(args []string, projectDir string, stdout, stderr io.Writer) int
 	}
 	fmt.Fprintln(stdout, "Rebuilt entity index in narratica.yaml")
 	return 0
+}
+
+func addWorkingDirFlags(flags *flag.FlagSet, dir *string, usage string) {
+	flags.StringVar(dir, "working-dir", *dir, usage)
+	flags.StringVar(dir, "working_dir", *dir, usage)
 }
 
 func printUsage(w io.Writer) {
