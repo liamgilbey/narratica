@@ -87,7 +87,15 @@ func TestRebuildManifestReplacesEntityIndexAndPreservesMetadata(t *testing.T) {
 	if _, exists := manifest.Entities["stale"]; exists {
 		t.Errorf("stale entity type remains in rebuilt index: %+v", manifest.Entities)
 	}
-	if got := manifest.Entities["identity"]; len(got) != 2 || got[0].ID != "identity-001" || got[1].ID != "identity-002" {
+	got := manifest.Entities["identity"]
+	if len(got) != 2 {
+		t.Fatalf("rebuilt identity entry count = %d, want 2: %+v", len(got), got)
+	}
+	byID := make(map[string]entityManifestEntry, len(got))
+	for _, entry := range got {
+		byID[entry.ID] = entry
+	}
+	if byID["identity-001"].Name != "Mara Vale" || byID["identity-002"].Name != "Jon Bell" {
 		t.Errorf("rebuilt identity entries = %+v", got)
 	}
 }
