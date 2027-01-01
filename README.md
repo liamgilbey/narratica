@@ -31,6 +31,20 @@ writing_start_date: "2026-12-31"
 
 The presence of `narratica.yaml` identifies a Narratica project.
 
+To add Narratica to an existing directory, run `narratica init` from that directory (or use `-C DIR`). Existing entities under `graph/` are indexed when the manifest is created:
+
+```sh
+narratica -C ~/novels/old-project init --author "Alex Writer"
+```
+
+If the entity index gets out of sync, rebuild it from the Markdown front matter:
+
+```sh
+narratica -C ~/novels/old-project manifest rebuild
+```
+
+Rebuilding keeps the project's other manifest fields and replaces its `entities` index with the files found under `graph/`.
+
 ## Create a graph entity
 
 Create an entity by setting the working directory to the Narratica project root:

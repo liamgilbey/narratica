@@ -43,6 +43,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "new":
 		return runNew(args[1:], workingDir, stdout, stderr)
+	case "init":
+		return runInit(args[1:], workingDir, stdout, stderr)
+	case "manifest":
+		return runManifest(args[1:], workingDir, stdout, stderr)
 	case "entity":
 		return runEntity(args[1:], workingDir, stdout, stderr)
 	case "validate":
@@ -195,13 +199,58 @@ func runNew(args []string, workingDir string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func runInit(args []string, projectDir string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("init", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	author := flags.String("author", "", "author name to record in the project manifest")
+	flags.StringVar(&projectDir, "working-dir", projectDir, "directory to initialize as a Narratica project")
+	flags.StringVar(&projectDir, "working_dir", projectDir, "directory to initialize as a Narratica project")
+	if err := flags.Parse(args); err != nil { return 2 }
+	if len(flags.Args()) != 0 {
+		fmt.Fprintln(stderr, "Usage: narratica init [--author NAME]")
+		return 2
+	}
+	if err := app.InitializeProject(projectDir, *author, time.Now()); err != nil {
+		fmt.Fprintf(stderr, "could not initialize project: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Initialized narratica project in %s\n", projectDir)
+	return 0
+}
+
+func runManifest(args []string, projectDir string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] != "rebuild" {
+		fmt.Fprintln(stderr, "Usage: narratica manifest rebuild")
+		return 2
+	}
+	flags := flag.NewFlagSet("manifest rebuild", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.StringVar(&projectDir, "working-dir", projectDir, "project directory")
+	flags.StringVar(&projectDir, "working_dir", projectDir, "project directory")
+	if err := flags.Parse(args[1:]); err != nil {
+		return 2
+	}
+	if len(flags.Args()) != 0 {
+		fmt.Fprintln(stderr, "Usage: narratica manifest rebuild [--working-dir DIR]")
+		return 2
+	}
+	if err := app.RebuildManifest(projectDir); err != nil {
+		fmt.Fprintf(stderr, "could not rebuild manifest: %v\n", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, "Rebuilt entity index in narratica.yaml")
+	return 0
+}
+
 func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "Usage: narratica <command> [options]")
 	fmt.Fprintln(w, "Global option: -C, --working-dir DIR  Run relative to DIR")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  new   Create a project directory and manifest")
+	fmt.Fprintln(w, "  init  Initialize the current directory as a Narratica project")
 	fmt.Fprintln(w, "  entity Create graph entities and relationships")
+	fmt.Fprintln(w, "  manifest rebuild  Rebuild the manifest entity index")
 	fmt.Fprintln(w, "  validate [--verbose] Validate the manifest and entities")
 	fmt.Fprintln(w, "  help  Show this help")
 }
