@@ -54,11 +54,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		flags.SetOutput(stderr)
 		verbose := flags.Bool("verbose", false, "show every successful validation check")
 		flags.BoolVar(verbose, "v", false, "show every successful validation check")
+		flags.StringVar(&workingDir, "working-dir", workingDir, "directory of the Narratica project to validate")
+		flags.StringVar(&workingDir, "working_dir", workingDir, "directory of the Narratica project to validate")
 		if err := flags.Parse(args[1:]); err != nil {
 			return 2
 		}
 		if len(flags.Args()) != 0 {
-			fmt.Fprintln(stderr, "Usage: narratica validate [--verbose|-v]")
+			fmt.Fprintln(stderr, "Usage: narratica validate [--working-dir DIR|--working_dir DIR] [--verbose|-v]")
 			return 2
 		}
 		report := app.ValidateProjectReport(workingDir)
