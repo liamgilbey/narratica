@@ -31,6 +31,14 @@ writing_start_date: "2026-12-31"
 
 The presence of `narratica.yaml` identifies a Narratica project.
 
+Validate a project from any directory by supplying its path:
+
+```sh
+narratica validate --working_dir ~/novels/the-glass-kingdom
+```
+
+`--working-dir` is also accepted; the global `-C DIR` option can set the working directory for any command.
+
 To add Narratica to an existing directory, run `narratica init` from that directory (or use `-C DIR`). Existing entities under `graph/` are indexed when the manifest is created:
 
 ```sh
