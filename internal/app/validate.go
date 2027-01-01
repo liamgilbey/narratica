@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
@@ -112,14 +113,41 @@ func validateEntityTemplate(path string, data []byte, entityType, name string) e
 		return fmt.Errorf("%s: missing or unterminated YAML front matter", path)
 	}
 	body := strings.TrimSpace(text[4+marker+len("\n---"):])
-	want := "# " + name
-	if template := strings.TrimSpace(string(templateData)); template != "" {
-		want += "\n\n" + template
+	if !strings.HasPrefix(body, "# "+name+"\n") {
+		return fmt.Errorf("%s: body must start with title %q", path, name)
 	}
-	if body != want {
-		return fmt.Errorf("%s: body does not match template for type %q", path, entityType)
+	entityHeaders := markdownHeaders(body)
+	templateHeaders := markdownHeaders(string(templateData))
+	entityHeaderIndex := 0
+	for _, templateHeader := range templateHeaders {
+		for entityHeaderIndex < len(entityHeaders) && entityHeaders[entityHeaderIndex] != templateHeader {
+			entityHeaderIndex++
+		}
+		if entityHeaderIndex == len(entityHeaders) {
+			return fmt.Errorf("%s: missing template heading %q for type %q", path, templateHeader.text, entityType)
+		}
+		entityHeaderIndex++
 	}
 	return nil
+}
+
+type markdownHeader struct {
+	level int
+	text  string
+}
+
+var atxHeaderPattern = regexp.MustCompile(`^ {0,3}(#{1,6})(?:[ \t]+|$)(.*?)[ \t]*#*[ \t]*$`)
+
+func markdownHeaders(markdown string) []markdownHeader {
+	var headers []markdownHeader
+	for _, line := range strings.Split(markdown, "\n") {
+		match := atxHeaderPattern.FindStringSubmatch(strings.TrimSuffix(line, "\r"))
+		if match == nil {
+			continue
+		}
+		headers = append(headers, markdownHeader{level: len(match[1]), text: strings.TrimSpace(match[2])})
+	}
+	return headers
 }
 
 func validateYAMLAgainstSchema(data []byte, schemaPath, label string) error {
