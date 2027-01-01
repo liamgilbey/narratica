@@ -45,11 +45,59 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runNew(args[1:], workingDir, stdout, stderr)
 	case "entity":
 		return runEntity(args[1:], workingDir, stdout, stderr)
+	case "validate":
+		flags := flag.NewFlagSet("validate", flag.ContinueOnError)
+		flags.SetOutput(stderr)
+		verbose := flags.Bool("verbose", false, "show every successful validation check")
+		flags.BoolVar(verbose, "v", false, "show every successful validation check")
+		if err := flags.Parse(args[1:]); err != nil {
+			return 2
+		}
+		if len(flags.Args()) != 0 {
+			fmt.Fprintln(stderr, "Usage: narratica validate [--verbose|-v]")
+			return 2
+		}
+		report := app.ValidateProjectReport(workingDir)
+		if *verbose {
+			for _, check := range report.Passed {
+				fmt.Fprintf(stdout, "%s %s\n", validationMark("✓", "32", stdout), check)
+			}
+		}
+		fmt.Fprintf(stdout, "Summary: %s %d passed, %s %d failed\n",
+			validationMark("✓", "32", stdout), len(report.Passed),
+			validationMark("✗", "31", stdout), len(report.Issues))
+		if len(report.Issues) > 0 {
+			for _, issue := range report.Issues {
+				fmt.Fprintf(stderr, "%s %v\n", validationMark("✗", "31", stderr), issue)
+			}
+			return 1
+		}
+		fmt.Fprintf(stdout, "%s Project is valid\n", validationMark("✓", "32", stdout))
+		return 0
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
 		printUsage(stderr)
 		return 2
 	}
+}
+
+func validationMark(mark, color string, output io.Writer) string {
+	if !supportsColor(output) {
+		return mark
+	}
+	return "\x1b[" + color + "m" + mark + "\x1b[0m"
+}
+
+func supportsColor(output io.Writer) bool {
+	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
+		return false
+	}
+	file, ok := output.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := file.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 func runEntity(args []string, projectDir string, stdout, stderr io.Writer) int {
@@ -154,5 +202,6 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  new   Create a project directory and manifest")
 	fmt.Fprintln(w, "  entity Create graph entities and relationships")
+	fmt.Fprintln(w, "  validate [--verbose] Validate the manifest and entities")
 	fmt.Fprintln(w, "  help  Show this help")
 }
